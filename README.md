@@ -21,6 +21,7 @@ on **Linux/macOS with Open MPI**.
 | `plots.py` | Turns the CSV into 5 PNG graphs in `results/`. |
 | `run_all.py` | One command that runs the benchmark **and** the plots. |
 | `run_all.sh` / `run_all.bat` | Convenience wrappers for Linux/macOS and Windows. |
+| `.vscode/tasks.json` | Ready-made VS Code tasks (Ctrl+Shift+B) for the benchmark, a single MPI run, the plots and the documents. |
 | `sysinfo.py` | Auto-detects CPU model, physical/logical cores, RAM, OS; picks safe matrix sizes and the process list. |
 | `make_documents.py` | Rebuilds `report/Project_Report.docx` and `slides/Presentation.pptx` from the measured CSV (helpers, diagrams, entry point). |
 | `report_builder.py` / `slides_builder.py` | The actual Word / PowerPoint builders used by `make_documents.py`. |
@@ -126,6 +127,45 @@ python plots.py
 size=1000 processes=4 total=0.025170s compute=0.020713s comm=0.004457s rows=[250, 250, 250, 250] checksum=-9197.770461 -> PASS
 RESULT {"size": 1000, "processes": 4, ...}
 ```
+
+### 3.1 Which editor / IDE?
+
+Use **VS Code** (or PyCharm) to *edit*, and the **integrated terminal** to *run*. No IDE
+button can start an MPI job correctly: pressing Run/F5 on `mpi_matmul.py` starts one
+Python process, `COMM_WORLD.Get_size()` returns 1, and the "parallel" run is silently
+sequential. The launcher must be `mpiexec`.
+
+**VS Code**
+
+1. Install the Microsoft **Python** extension and open this folder.
+2. `Ctrl+Shift+P` → *Python: Select Interpreter* → pick your `.venv`.
+3. `Ctrl+Shift+B` runs the default task (`run_all.py`). *Terminal → Run Task* lists the others:
+
+   | Task | What it does |
+   |---|---|
+   | `run_all.py - full benchmark + plots` | the whole study (~1 min) |
+   | `run_all.py --quick - 10 s smoke test` | n = 300, 500 with p = 1, 2 |
+   | `mpi_matmul.py - choose size and process count` | asks for `n` and for `-n`, then runs `mpiexec` |
+   | `sequential.py - one baseline size` | one baseline measurement |
+   | `plots.py - redraw the graphs only` | rebuilds the five PNGs |
+   | `make_documents.py - rebuild report + slides` | rebuilds the Word and PowerPoint files |
+
+   On Linux/macOS the MPI task adds `--oversubscribe` automatically (see the slots note
+   below); on Windows the plain `mpiexec -n N python mpi_matmul.py ...` is used.
+
+**PyCharm** — fine for editing; run from the built-in *Terminal* tab, or create a shell
+script run configuration containing
+`mpiexec -n 4 python mpi_matmul.py --size 2000 --repeats 3`.
+
+**Avoid** Spyder, Jupyter and IDLE for running this code: they execute inside a
+long-lived IPython kernel, `mpiexec` cannot start a kernel-based script, and `mpi4py`
+tends to hang on a second run in the same kernel. They are fine for poking at
+`results/results.csv` in a scratch notebook.
+
+If `mpiexec -n 4 python mpi_matmul.py ...` reports *"not enough slots available"* on
+Linux, the launcher sees fewer slots than `os.cpu_count()`; add `--oversubscribe`
+(`mpiexec --oversubscribe -n 4 ...`). `benchmark.py` already does this for you, and
+MS-MPI has no slot check at all.
 
 ---
 

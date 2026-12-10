@@ -9,6 +9,7 @@ interpreter, so Windows and Linux behave identically.
 
 from __future__ import annotations
 
+import argparse
 import subprocess
 import sys
 import time
@@ -25,8 +26,23 @@ def step(title: str, script: str, extra: list[str]) -> None:
         raise SystemExit(f"{script} failed with exit code {code}")
 
 
+def parse_args() -> list[str]:
+    """Return the arguments that belong to benchmark.py.
+
+    ``--help`` is answered here; anything this parser does not know is passed
+    on, so ``python run_all.py --sizes 1000 2000 --processes 2 4`` works.
+    """
+    parser = argparse.ArgumentParser(
+        description="Run the benchmark and then draw all graphs.",
+        epilog="Unrecognised options are forwarded to benchmark.py, e.g. "
+               "--sizes 1000 2000 --processes 2 4 --runs 5.",
+    )
+    _, extra = parser.parse_known_args()
+    return extra
+
+
 def main() -> None:
-    extra = sys.argv[1:]
+    extra = parse_args()
     start = time.perf_counter()
 
     step("Step 1/2 - benchmark (sequential vs MPI)", "benchmark.py", extra)

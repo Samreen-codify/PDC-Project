@@ -1,0 +1,97 @@
+{
+  // Ctrl+Shift+B runs the default task; the others are in Terminal > Run Task.
+  // Every task starts in the workspace folder and uses the interpreter that
+  // VS Code selected for the workspace, so an activated .venv is picked up.
+  "version": "2.0.0",
+  "options": {
+    "cwd": "${workspaceFolder}"
+  },
+  "tasks": [
+    {
+      "label": "run_all.py - full benchmark + plots",
+      "type": "shell",
+      "command": "python",
+      "args": ["run_all.py"],
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true }
+    },
+    {
+      "label": "run_all.py --quick - 10 s smoke test",
+      "type": "shell",
+      "command": "python",
+      "args": ["run_all.py", "--quick"],
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true }
+    },
+    {
+      "label": "mpi_matmul.py - choose size and process count",
+      "type": "shell",
+      "command": "mpiexec",
+      "args": [
+        "-n", "${input:ranks}",
+        "python", "mpi_matmul.py",
+        "--size", "${input:size}",
+        "--repeats", "3"
+      ],
+      // Open MPI refuses to start more ranks than it sees slots for (a laptop
+      // with SMT has fewer slots than os.cpu_count()). MS-MPI has no such
+      // check, so the flag is only added on the Open MPI platforms.
+      "linux": {
+        "args": [
+          "--oversubscribe", "-n", "${input:ranks}",
+          "python", "mpi_matmul.py",
+          "--size", "${input:size}",
+          "--repeats", "3"
+        ]
+      },
+      "osx": {
+        "args": [
+          "--oversubscribe", "-n", "${input:ranks}",
+          "python", "mpi_matmul.py",
+          "--size", "${input:size}",
+          "--repeats", "3"
+        ]
+      },
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true }
+    },
+    {
+      "label": "sequential.py - one baseline size",
+      "type": "shell",
+      "command": "python",
+      "args": ["sequential.py", "--size", "${input:size}", "--repeats", "3"],
+      "problemMatcher": []
+    },
+    {
+      "label": "plots.py - redraw the graphs only",
+      "type": "shell",
+      "command": "python",
+      "args": ["plots.py"],
+      "problemMatcher": []
+    },
+    {
+      "label": "make_documents.py - rebuild report + slides",
+      "type": "shell",
+      "command": "python",
+      "args": ["make_documents.py"],
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "ranks",
+      "type": "pickString",
+      "description": "Number of MPI processes (mpiexec -n)",
+      "options": ["1", "2", "3", "4", "6", "8"],
+      "default": "4"
+    },
+    {
+      "id": "size",
+      "type": "pickString",
+      "description": "Matrix dimension n (n x n)",
+      "options": ["200", "500", "1000", "1500", "2000"],
+      "default": "1000"
+    }
+  ]
+}

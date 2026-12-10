@@ -13,6 +13,7 @@ Run:  python plots.py
 
 from __future__ import annotations
 
+import argparse
 from pathlib import Path
 
 import matplotlib
@@ -136,6 +137,9 @@ def plot_naive_vs_numpy() -> None:
 
 
 def main() -> None:
+    argparse.ArgumentParser(
+        description="Draw the five graphs from results/results.csv into results/."
+    ).parse_args()
     _style()
     path = RESULTS / "results.csv"
     if not path.exists():

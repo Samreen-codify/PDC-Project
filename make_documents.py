@@ -16,6 +16,7 @@ Run:  python make_documents.py
 
 from __future__ import annotations
 
+import argparse
 import json
 import statistics
 import time
@@ -558,6 +559,11 @@ def _notes(slide, text: str) -> None:
 # Entry point
 # ---------------------------------------------------------------------------
 def main() -> None:
+    argparse.ArgumentParser(
+        description="Rebuild report/Project_Report.docx and slides/Presentation.pptx "
+                    "from the measured results."
+    ).parse_args()
+
     # Imported here so the builders can import this module's helpers without a
     # circular import at start-up.
     from report_builder import build_report
