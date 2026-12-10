@@ -213,7 +213,9 @@ reported.
 ## 5. Results (measured on this machine)
 
 Machine detected automatically by `sysinfo.py`: **AMD EPYC 9B14**, 4 logical CPUs,
-**2 physical cores** (2 threads/core), 15.6 GB RAM, Linux 6.8, Python 3.13, Open MPI 5.0.7.
+**2 physical cores** (2 threads/core), 15.6 GB RAM, Linux 6.8, Python 3.13, NumPy 2.5.5,
+Open MPI 5.0.7 (`mpiexec --version`; `benchmark.py` records the launcher path in
+`results/machine_info.json`).
 
 Matrix sizes were chosen automatically as 500, 1000, 1500 and 2000 (the memory estimate
 stays far below 50 % of the available RAM).
@@ -260,8 +262,8 @@ get SMT siblings of the same physical cores and compete for the same execution u
 The extra ranks still pay the full communication cost (the `Bcast` copy of B grows with
 `p`, and each new rank adds scatter/gather traffic), which is why the curve for `n = 500`
 even drops below the two-process value (1.49). Communication stays below 10 % of the
-total time
-for the larger matrices, so the loss is dominated by hardware, not by MPI overhead.
+total time for the larger matrices, so the loss is dominated by hardware, not by MPI
+overhead.
 
 Graphs: `results/execution_time.png`, `results/speedup.png`, `results/efficiency.png`,
 `results/breakdown.png`, `results/naive_vs_numpy.png`.
@@ -291,7 +293,7 @@ network operations and the numbers change a lot).
 
 * Measurements come from a shared cloud VM with 2 physical cores; the absolute times are
   small (milliseconds), so the small `n = 500` case is sensitive to noise (its `p = 1`
-  speedup is 1.10 instead of 1.00).
+  speedup comes out at 1.08 instead of 1.00).
 * All ranks run on one node, so the communication cost is a shared-memory copy. On a real
   cluster the network latency would dominate much earlier.
 * `float64` only; single precision would halve the communication volume.
