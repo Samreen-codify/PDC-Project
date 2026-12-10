@@ -1,0 +1,41 @@
+"""One command to reproduce the whole study on your own laptop.
+
+    python run_all.py            # full benchmark + all graphs
+    python run_all.py --quick    # ~30 second smoke test
+
+It simply runs ``benchmark.py`` and then ``plots.py`` with the same Python
+interpreter, so Windows and Linux behave identically.
+"""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+
+def step(title: str, script: str, extra: list[str]) -> None:
+    print(f"\n>>> {title}")
+    print(f"    {' '.join([Path(sys.executable).name, script, *extra])}", flush=True)
+    code = subprocess.call([sys.executable, str(HERE / script), *extra], cwd=str(HERE))
+    if code != 0:
+        raise SystemExit(f"{script} failed with exit code {code}")
+
+
+def main() -> None:
+    extra = sys.argv[1:]
+    start = time.perf_counter()
+
+    step("Step 1/2 - benchmark (sequential vs MPI)", "benchmark.py", extra)
+    step("Step 2/2 - graphs", "plots.py", [])
+
+    print(f"\nAll done in {time.perf_counter() - start:.1f}s.")
+    print(f"Results: {HERE / 'results'}")
+    print("  results.csv, sequential.csv, machine_info.json and 5 PNG graphs.")
+
+
+if __name__ == "__main__":
+    main()
