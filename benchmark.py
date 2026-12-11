@@ -102,6 +102,12 @@ def launcher_flavor(exe: str, env: dict) -> str:
         return "msmpi"
     if "mpich" in text:
         return "mpich"
+    # MS-MPI's launcher prints its usage instead of a version string, so fall
+    # back on the install path and, finally, on the platform.
+    if "microsoft mpi" in exe.lower() or "msmpi" in exe.lower():
+        return "msmpi"
+    if os.name == "nt":
+        return "msmpi"
     return "unknown"
 
 

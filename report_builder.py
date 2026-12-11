@@ -44,6 +44,10 @@ def build_report(df: pd.DataFrame, seq: pd.DataFrame, info: dict,
     gain_beyond_2 = ((p2["total_time"] - ptop["total_time"]) / p2["total_time"]
                      if p2 is not None else 0.0)
     scaling_stops = gain_beyond_2 < 0.05
+    p_best = int(nmax_rows["total_time"].idxmin())
+    p_best_time = float(nmax_rows["total_time"].min())
+    p_best_speedup = float(nmax_rows.loc[p_best, "speedup"])
+    declines_after_peak = p_best < p_max and ptop["total_time"] > p_best_time * 1.05
     eff_top = float(d[d["processes"] == p_max]["efficiency"].mean())
     eff2 = float(d[d["processes"] == 2]["efficiency"].mean()) if 2 in procs else None
     serial_fraction = st["serial_fraction"]
@@ -433,7 +437,14 @@ verified = np.allclose(c_full, reference, rtol=1e-10, atol=1e-10)
                      "T_parallel, efficiency = speedup / p).")
     md.figure(doc, md.RESULTS / "execution_time.png",
               "Figure 4: Execution time vs. number of processes.")
-    if scaling_stops:
+    if declines_after_peak:
+        time_text = (f"The execution time reaches a minimum and then rises again: for n = {nmax} "
+                     f"it falls from {md.f4(p1['total_time'])} s with one process to "
+                     f"{md.f4(p_best_time)} s with {p_best} processes, but climbs back to "
+                     f"{md.f4(ptop['total_time'])} s with {p_max}. Beyond {p_best} ranks the "
+                     f"communication per rank grows while the computation per rank shrinks, so "
+                     f"each extra rank costs more time than it saves.")
+    elif scaling_stops:
         time_text = (f"The execution time falls when the second process is added and then stays "
                      f"almost flat: for n = {nmax} it goes from {md.f4(p1['total_time'])} s to "
                      f"{md.f4(p2['total_time']) if p2 is not None else '-'} s with two "
@@ -622,7 +633,9 @@ verified = np.allclose(c_full, reference, rtol=1e-10, atol=1e-10)
         f"Speedup at p = 2 for n = {nmax}: "
         f"{md.f2(p2['speedup']) if p2 is not None else '-'}; at p = {p_max}: "
         f"{md.f2(ptop['speedup'])}"
-        + (" - the curve is flat beyond the second process." if scaling_stops else "."),
+        + (f" - the best configuration is p = {p_best}, beyond it the time grows again."
+           if declines_after_peak else
+           (" - the curve is flat beyond the second process." if scaling_stops else ".")),
         f"Communication share of the total time for n = {nmax}: "
         f"{100 * p1['comm_share']:.1f} % at p = 1, {100 * ptop['comm_share']:.1f} % at "
         f"p = {p_max}.",
@@ -651,7 +664,12 @@ python make_documents.py     # report + slides from the new results""")
         f"at n = {int(best['size'])} with {int(best['processes'])} processes, and its "
         f"one-process time is within a few percent of the sequential baseline, so the "
         f"decomposition itself costs almost nothing.",
-        (f"Speedup stops at about {md.f2(ptop['speedup'])} because the machine has only "
+        (f"Speedup peaks at {md.f2(p_best_speedup)} "
+         f"with p = {p_best} and then falls, because communication grows with the number of "
+         f"ranks while the work per rank shrinks; on {cores_phys} physical cores "
+         f"({cores_log} logical) the useful parallelism is exhausted well before {p_max} ranks."
+         if declines_after_peak else
+         f"Speedup stops at about {md.f2(ptop['speedup'])} because the machine has only "
          f"{cores_phys} physical cores while os.cpu_count() reports {cores_log}; the extra "
          f"ranks share SMT siblings. The measurement makes the hardware limit visible instead "
          f"of hiding it." if scaling_stops else
@@ -673,10 +691,11 @@ python make_documents.py     # report + slides from the new results""")
         f"Only {cores_phys} physical cores were available, so the experiment cannot show how "
         "the code scales to 8, 16 or more cores; the process list is generated from "
         "os.cpu_count(), so the same code will test those counts on a bigger machine.",
-        "The measured times are in the millisecond range for n = 500, where scheduling noise "
-        "is comparable to the differences between configurations (the p = 1 speedup of "
-        f"{md.f2(d[(d['size'] == 500) & (d['processes'] == procs[0])]['speedup'].iloc[0])} is "
-        "a noise artefact rather than a real super-linear speedup).",
+        "The baseline and the MPI runs are timed in separate processes, so clock boost and "
+        "cache state differ between them; a one-process speedup above 1 is a measurement "
+        f"artefact, not super-linear scaling (here it reaches "
+        f"{md.f2(d[d['processes'] == procs[0]]['speedup'].max())} at n = "
+        f"{int(d[d['processes'] == procs[0]].loc[d[d['processes'] == procs[0]]['speedup'].idxmax(), 'size'])}).",
         "float64 only; single precision would halve the communication volume and double the "
         "arithmetic throughput per byte.",
         "The reference product used for verification costs one extra sequential matmul on "

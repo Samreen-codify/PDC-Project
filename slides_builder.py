@@ -154,6 +154,10 @@ COMM.Reduce(np.array([local_c.sum()]), recv_sum, op=MPI.SUM, root=0)  # checksum
                      "argument. Mention that out=local_c avoids an allocation.")
 
     # ---- 7. Correctness ----
+    uneven = [(int(r["size"]), int(r["processes"])) for _, r in d.iterrows()
+              if int(r["size"]) % int(r["processes"]) != 0]
+    uneven_text = (f", including n = {uneven[0][0]} with p = {uneven[0][1]}, where the rows "
+                   f"do not divide evenly" if uneven else "")
     slide = md._content_slide(prs, "Correctness: PASS in every configuration", 7,
                               "np.allclose against the sequential product + checksum via Reduce")
     md._bullets(slide, 0.6, 1.8, 6.5, 4.6, [
@@ -162,14 +166,18 @@ COMM.Reduce(np.array([local_c.sum()]), recv_sum, op=MPI.SUM, root=0)  # checksum
         "summation order differs, so exact equality is the wrong test.",
         "Checksum |: Reduce(SUM) of the local sums is compared with the sequential checksum; "
         "this catches a lost block.",
-        f"All {len(d)} configurations PASS |, including n = 1000 with p = 3 "
-        "(334 / 333 / 333 rows).",
+        f"All {len(d)} configurations PASS |" + uneven_text + ".",
     ], size=16)
-    rows = [[str(int(r["size"])), str(int(r["processes"])),
-             "PASS" if bool(r["verified"]) else "FAIL",
-             f"{r['checksum']:.6f}"] for _, r in d.iterrows()]
-    md._table(slide, 7.35, 1.85, 5.4, ["n", "p", "Result", "Global checksum"], rows,
-              col_widths=[1.2, 1.1, 1.3, 1.8], font=11, row_height=0.33)
+    # One row per size, one column per process count: 20 configurations do not
+    # fit as 20 table rows on a slide.
+    grid = {(int(r["size"]), int(r["processes"])): bool(r["verified"])
+            for _, r in d.iterrows()}
+    rows = [[str(int(n))] + [("PASS" if grid[(int(n), int(p))] else "FAIL")
+                             if (int(n), int(p)) in grid else "-" for p in procs]
+            for n in sizes]
+    md._table(slide, 7.35, 1.85, 5.4, ["n"] + [f"p={int(p)}" for p in procs], rows,
+              col_widths=[0.9] + [round(4.5 / len(procs), 2)] * len(procs),
+              font=11, row_height=0.4)
     md._notes(slide, "Stress that the verification is not cosmetic: it compares the parallel "
                      "result with a sequential product of the same data.")
 
@@ -262,8 +270,9 @@ COMM.Reduce(np.array([local_c.sum()]), recv_sum, op=MPI.SUM, root=0)  # checksum
         "Correct |: row-block decomposition with Bcast / Scatterv / Gatherv / Reduce passes "
         "np.allclose for every size and process count.",
         f"Fast enough |: {best['speedup']:.2f}x speedup at n = {int(best['size'])}, "
-        f"p = {int(best['processes'])}; one-process MPI is within a few percent of "
-        "sequential.",
+        f"p = {int(best['processes'])}; a single rank takes "
+        f"{p1['total_time']:.3f} s against {p1['sequential_time']:.3f} s sequential "
+        f"({100 * (p1['total_time'] / p1['sequential_time'] - 1):+.0f} %).",
         "Honest scaling |: speedup stops at the physical core count; communication and "
         "Amdahl limit the rest.",
     ], size=16)

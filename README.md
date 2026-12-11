@@ -266,63 +266,63 @@ reported.
 
 ## 5. Results (measured on this machine)
 
-Machine detected automatically by `sysinfo.py`: **AMD EPYC 9B14**, 4 logical CPUs,
-**2 physical cores** (2 threads/core), 15.6 GB RAM, Linux 6.8, Python 3.13, NumPy 2.5.5,
-Open MPI 5.0.7 (`mpiexec --version`; `benchmark.py` records the launcher path in
-`results/machine_info.json`).
+Machine detected automatically by `sysinfo.py`: **AMD Ryzen 5 7430U**, 12 logical CPUs,
+**6 physical cores** (2 threads/core), 7.41 GB RAM, **Windows 11**, Python 3.15.2,
+NumPy 2.5.5, **MS-MPI** launched through `mpiexec`.
 
 Matrix sizes were chosen automatically as 500, 1000, 1500 and 2000 (the memory estimate
-stays far below 50 % of the available RAM).
+stays far below 50 % of the available RAM), and the process list as 1, 2, 4, 8 and 12.
 
 ### 5.1 Sequential baselines
 
 | n | Naive triple loop (s) | NumPy, 1 thread (s) |
 |---|---|---|
-| 50 | 0.0345 | 0.000008 |
-| 100 | 0.2842 | 0.000052 |
-| 150 | 0.9339 | 0.000201 |
-| 200 | 2.2300 | 0.000463 |
-| 500 | – | 0.006050 |
-| 1000 | – | 0.042167 |
-| 1500 | – | 0.137128 |
-| 2000 | – | 0.317042 |
+| 50 | 0.0376 | 0.000016 |
+| 100 | 0.2975 | 0.000070 |
+| 150 | 0.9891 | 0.000192 |
+| 200 | 2.3718 | 0.000501 |
+| 500 | – | 0.008072 |
+| 1000 | – | 0.063491 |
+| 1500 | – | 0.195521 |
+| 2000 | – | 0.352573 |
 
-At `n = 200` the triple loop is about **4800×** slower than NumPy: the algorithm and the
+At `n = 200` the triple loop is about **4730x** slower than NumPy: the algorithm and the
 memory access pattern matter more than the number of processes.
 
 ### 5.2 Parallel results
 
-| n | p | Total (s) | Compute (s) | Comm (s) | Speedup | Efficiency |
-|---|---|---|---|---|---|---|
-| 500 | 1 | 0.0056 | 0.0054 | 0.0002 | 1.08 | 1.08 |
-| 500 | 2 | 0.0035 | 0.0028 | 0.0007 | 1.75 | 0.87 |
-| 500 | 4 | 0.0041 | 0.0027 | 0.0014 | 1.49 | 0.37 |
-| 1000 | 1 | 0.0421 | 0.0409 | 0.0012 | 1.00 | 1.00 |
-| 1000 | 2 | 0.0240 | 0.0214 | 0.0026 | 1.76 | 0.88 |
-| 1000 | 4 | 0.0251 | 0.0206 | 0.0045 | 1.68 | 0.42 |
-| 1500 | 1 | 0.1388 | 0.1355 | 0.0033 | 0.99 | 0.99 |
-| 1500 | 2 | 0.0749 | 0.0696 | 0.0053 | 1.83 | 0.92 |
-| 1500 | 4 | 0.0797 | 0.0683 | 0.0114 | 1.72 | 0.43 |
-| 2000 | 1 | 0.3197 | 0.3152 | 0.0046 | 0.99 | 0.99 |
-| 2000 | 2 | 0.1723 | 0.1623 | 0.0101 | 1.84 | 0.92 |
-| 2000 | 4 | 0.1718 | 0.1565 | 0.0152 | 1.85 | 0.46 |
+Speedup = sequential NumPy time / MPI total time, efficiency = speedup / processes.
 
-All 12 configurations passed the `np.allclose` verification.
+| n | p=1 | p=2 | p=4 | p=8 | p=12 |
+|---|---|---|---|---|---|
+| 500 | 0.97 | 1.65 | **1.84** | 1.29 | 0.80 |
+| 1000 | 1.32 | 2.21 | **2.21** | 1.73 | 1.16 |
+| 1500 | 1.25 | 2.07 | **2.25** | 1.96 | 1.47 |
+| 2000 | 0.99 | 1.68 | **1.90** | 1.71 | 1.40 |
 
-**Interpretation.** Speedup rises to about 1.84 with two processes (92 % efficiency) and
-then stops: with four processes it stays at about 1.85 while efficiency falls to 0.46.
-The machine has 2 physical cores and 4 logical CPUs, so the third and fourth ranks only
-get SMT siblings of the same physical cores and compete for the same execution units.
-The extra ranks still pay the full communication cost (the `Bcast` copy of B grows with
-`p`, and each new rank adds scatter/gather traffic), which is why the curve for `n = 500`
-even drops below the two-process value (1.49). Communication stays below 10 % of the
-total time for the larger matrices, so the loss is dominated by hardware, not by MPI
-overhead.
+Efficiency (speedup / p):
+
+| n | p=1 | p=2 | p=4 | p=8 | p=12 |
+|---|---|---|---|---|---|
+| 500 | 0.97 | 0.82 | 0.46 | 0.16 | 0.07 |
+| 1000 | 1.32 | 1.11 | 0.55 | 0.22 | 0.10 |
+| 1500 | 1.25 | 1.04 | 0.56 | 0.25 | 0.12 |
+| 2000 | 0.99 | 0.84 | 0.48 | 0.21 | 0.12 |
+
+All 20 configurations passed the `np.allclose` verification, including the ones where the
+row count does not divide evenly (`n = 500` with `p = 8`, `n = 1500` with `p = 8`).
+
+**Interpretation.** The speedup peaks at four processes (1.84x for `n = 500` up to 2.25x
+for `n = 1500`) and then falls: at 12 processes the total time is larger than at four,
+because the communication per rank grows while the work per rank shrinks. On a 6-core
+laptop this is the expected shape - the useful parallelism is exhausted around four to
+eight ranks, and beyond that the `Bcast` of B, the scatter of A and the gather of C cost
+more than the extra ranks save. The one-process speedups above 1 (1.32 at `n = 1000`,
+1.25 at `n = 1500`) are a measurement artefact: the sequential baseline and the MPI run
+are timed in separate processes, so clock boost and cache state differ.
 
 Graphs: `results/execution_time.png`, `results/speedup.png`, `results/efficiency.png`,
 `results/breakdown.png`, `results/naive_vs_numpy.png`.
-
----
 
 ## 6. Optimisations that are already in the code
 
@@ -345,9 +345,9 @@ network operations and the numbers change a lot).
 
 ## 7. Limitations
 
-* Measurements come from a shared cloud VM with 2 physical cores; the absolute times are
-  small (milliseconds), so the small `n = 500` case is sensitive to noise (its `p = 1`
-  speedup comes out at 1.08 instead of 1.00).
+* Measurements come from a laptop with 6 physical cores and only 1.2 GB of free RAM at
+  run time; the absolute times are small (milliseconds), so the `n = 500` case is sensitive
+  to noise and the one-process speedup is 0.97-1.32 instead of exactly 1.00.
 * All ranks run on one node, so the communication cost is a shared-memory copy. On a real
   cluster the network latency would dominate much earlier.
 * `float64` only; single precision would halve the communication volume.

@@ -84,8 +84,13 @@ def f2(value: float) -> str:
 def mpi_name(info: dict) -> str:
     """Pretty name of the MPI implementation detected by benchmark.py."""
     flavor = str(info.get("mpi_flavor", "")).lower()
-    return {"openmpi": "Open MPI", "msmpi": "MS-MPI", "mpich": "MPICH"}.get(
-        flavor, flavor or "MPI")
+    name = {"openmpi": "Open MPI", "msmpi": "MS-MPI", "mpich": "MPICH"}.get(flavor)
+    if name:
+        return name
+    # machine_info.json written by an older benchmark.py may say "unknown"
+    if str(info.get("os", "")).startswith("Windows"):
+        return "MS-MPI"
+    return flavor or "MPI"
 
 
 def stats(df: pd.DataFrame, seq: pd.DataFrame) -> dict:
