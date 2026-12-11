@@ -5,7 +5,7 @@
   "physical_cores": 6,
   "threads_per_core": 2.0,
   "total_ram_gb": 7.41,
-  "available_ram_gb": 1.19,
+  "available_ram_gb": 0.58,
   "os": "Windows 11",
   "os_detail": "Windows-11-10.0.26200-SP0",
   "machine": "AMD64",
@@ -13,5 +13,5 @@
   "numpy_version": "2.5.5",
   "mpi_launcher": "mpiexec",
   "mpiexec": "C:\\Program Files\\Microsoft MPI\\Bin\\mpiexec.EXE",
-  "mpi_flavor": "unknown"
+  "mpi_flavor": "msmpi"
 }
