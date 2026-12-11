@@ -259,8 +259,8 @@ COMM.Reduce(np.array([local_c.sum()]), recv_sum, op=MPI.SUM, root=0)  # checksum
         "Amdahl limit the rest.",
     ], size=16)
     md._bullets(slide, 7.0, 1.6, 5.8, 5.0, [
-        "Limitations |: single node (shared-memory messages), 2 physical cores, float64 "
-        "only, millisecond runtimes.",
+        f"Limitations |: single node (shared-memory messages), {info['physical_cores']} "
+        "physical cores, float64 only, millisecond runtimes.",
         "Improvements |: 2-D decomposition / SUMMA, overlapping communication with "
         "computation, multi-node runs, mixed MPI + threads.",
         "Reproducible |: python run_all.py rebuilds the measurements, "
