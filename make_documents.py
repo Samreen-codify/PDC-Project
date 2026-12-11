@@ -559,10 +559,22 @@ def _notes(slide, text: str) -> None:
 # Entry point
 # ---------------------------------------------------------------------------
 def main() -> None:
-    argparse.ArgumentParser(
+    global AUTHOR, COURSE, TITLE, SUBTITLE
+
+    parser = argparse.ArgumentParser(
         description="Rebuild report/Project_Report.docx and slides/Presentation.pptx "
-                    "from the measured results."
-    ).parse_args()
+                    "from the measured results.",
+        epilog="The title page takes its text from AUTHOR, COURSE and TITLE below; the "
+               "options override them for one run, e.g. "
+               "--author \"Full Name (roll 21CS001)\".",
+    )
+    parser.add_argument("--author", help="name shown on the title page and slide footers")
+    parser.add_argument("--course", help="course line on the title page")
+    parser.add_argument("--title", help="project title")
+    args = parser.parse_args()
+    AUTHOR = args.author or AUTHOR
+    COURSE = args.course or COURSE
+    TITLE = args.title or TITLE
 
     # Imported here so the builders can import this module's helpers without a
     # circular import at start-up.

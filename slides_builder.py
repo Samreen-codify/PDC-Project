@@ -31,6 +31,10 @@ def build_slides(df: pd.DataFrame, seq: pd.DataFrame, info: dict,
     ptop = nmax_rows.loc[p_max]
     p2 = nmax_rows.loc[2] if 2 in nmax_rows.index else None
     naive_ratio = (seq_naive[200] / seq_np[200]) if (200 in seq_naive and 200 in seq_np) else 0
+    eff2 = float(d[d["processes"] == 2]["efficiency"].mean()) if 2 in procs else None
+    eff_top = float(d[d["processes"] == p_max]["efficiency"].mean())
+    comm_nmax_pct = float(ptop["comm_share"] * 100)
+    size_list = " / ".join(str(int(v)) for v in sorted(d["size"].unique()))
 
     prs = Presentation()
     prs.slide_width = PInches(13.333)
@@ -185,7 +189,7 @@ COMM.Reduce(np.array([local_c.sum()]), recv_sum, op=MPI.SUM, root=0)  # checksum
               ], col_widths=[1.5, 4.6], font=12, row_height=0.44)
     md._bullets(slide, 7.0, 1.7, 5.8, 4.8, [
         "Process list |: 1, 2, 4, ... up to os.cpu_count(), plus the core count itself.",
-        "Sizes |: 500 / 1000 / 1500 / 2000, reduced automatically if RAM is low (estimated "
+        f"Sizes |: {size_list}, reduced automatically if RAM is low (estimated "
         "peak < 50 % of available RAM).",
         "BLAS pinned to 1 thread |: OMP/MKL/OPENBLAS = 1, otherwise NumPy's own threading "
         "would hide the MPI speedup.",
@@ -199,7 +203,8 @@ COMM.Reduce(np.array([local_c.sum()]), recv_sum, op=MPI.SUM, root=0)  # checksum
 
     # ---- 9. Results: time and speedup ----
     slide = md._content_slide(prs, "Results: execution time and speedup", 9,
-                              "Speedup grows to about 1.8x with two processes, then flattens")
+                              f"Best measured speedup: {best['speedup']:.2f}x at "
+                              f"p = {int(best['processes'])}, n = {int(best['size'])}")
     md._picture(slide, md.RESULTS / "execution_time.png", 0.45, 1.7, 6.2)
     md._picture(slide, md.RESULTS / "speedup.png", 6.75, 1.7, 6.2)
     md._caption(slide, 0.45, 6.15, 6.2, "Execution time vs. processes")
@@ -210,13 +215,17 @@ COMM.Reduce(np.array([local_c.sum()]), recv_sum, op=MPI.SUM, root=0)  # checksum
 
     # ---- 10. Results: efficiency and breakdown ----
     slide = md._content_slide(prs, "Results: efficiency and where the time goes", 10,
-                              "Communication stays below 10 % of the total time")
+                              f"Communication is {comm_nmax_pct:.1f} % of the total time at "
+                              f"n = {nmax}")
     md._picture(slide, md.RESULTS / "efficiency.png", 0.45, 1.9, 5.9)
     md._picture(slide, md.RESULTS / "breakdown.png", 7.0, 1.58, 5.6)
     md._caption(slide, 0.45, 6.15, 5.9, "Efficiency = speedup / processes")
     md._caption(slide, 7.0, 6.05, 5.6, "Computation (blue) vs. communication (red)")
-    md._notes(slide, "Efficiency is 0.92 at two processes and 0.46 at four: the extra ranks "
-                     "add communication but little throughput.")
+    md._notes(slide,
+              f"Efficiency is {eff2:.2f} at two processes and {eff_top:.2f} at {p_max}: "
+              + ("the extra ranks add communication but little throughput."
+                 if eff_top < 0.6 else
+                 "the extra ranks still add throughput, so efficiency falls only slowly."))
 
     # ---- 11. Why it flattens ----
     slide = md._content_slide(prs, "Why does the speedup flatten?", 11,

@@ -38,6 +38,14 @@ def build_report(df: pd.DataFrame, seq: pd.DataFrame, info: dict,
     naive200 = seq_naive.get(200)
     numpy200 = seq_np.get(200)
     naive_ratio = (naive200 / numpy200) if (naive200 and numpy200) else None
+
+    # Does the curve keep falling beyond two ranks? On a 2-core machine it does
+    # not, on an 8-core laptop it does, and the prose has to follow the data.
+    gain_beyond_2 = ((p2["total_time"] - ptop["total_time"]) / p2["total_time"]
+                     if p2 is not None else 0.0)
+    scaling_stops = gain_beyond_2 < 0.05
+    eff_top = float(d[d["processes"] == p_max]["efficiency"].mean())
+    eff2 = float(d[d["processes"] == 2]["efficiency"].mean()) if 2 in procs else None
     serial_fraction = st["serial_fraction"]
 
     doc = Document()
@@ -425,12 +433,20 @@ verified = np.allclose(c_full, reference, rtol=1e-10, atol=1e-10)
                      "T_parallel, efficiency = speedup / p).")
     md.figure(doc, md.RESULTS / "execution_time.png",
               "Figure 4: Execution time vs. number of processes.")
-    md.para(doc,
-            f"The execution time falls when the second process is added and then stays almost "
-            f"flat: for n = {nmax} it goes from {md.f4(p1['total_time'])} s to "
-            f"{md.f4(p2['total_time']) if p2 is not None else '-'} s with two processes and to "
-            f"{md.f4(ptop['total_time'])} s with {p_max}. Adding processes beyond the second "
-            f"one does not shorten the critical path on this machine.")
+    if scaling_stops:
+        time_text = (f"The execution time falls when the second process is added and then stays "
+                     f"almost flat: for n = {nmax} it goes from {md.f4(p1['total_time'])} s to "
+                     f"{md.f4(p2['total_time']) if p2 is not None else '-'} s with two "
+                     f"processes and to "
+                     f"{md.f4(ptop['total_time'])} s with {p_max}. Adding processes beyond the "
+                     f"second one does not shorten the critical path on this machine.")
+    else:
+        time_text = (f"The execution time keeps falling as ranks are added: for n = {nmax} it "
+                     f"goes from {md.f4(p1['total_time'])} s with one process to "
+                     f"{md.f4(p2['total_time'])} s with two and to {md.f4(ptop['total_time'])} s "
+                     f"with {p_max}, a further {100 * gain_beyond_2:.0f} % reduction beyond the "
+                     f"two-process configuration.")
+    md.para(doc, time_text)
     md.figure(doc, md.RESULTS / "speedup.png",
               "Figure 5: Measured speedup against the ideal linear speedup.")
     md.figure(doc, md.RESULTS / "efficiency.png",
@@ -438,20 +454,22 @@ verified = np.allclose(c_full, reference, rtol=1e-10, atol=1e-10)
     md.para(doc,
             f"The best configuration is n = {int(best['size'])}, p = {int(best['processes'])} "
             f"with a speedup of {md.f2(best['speedup'])} and an efficiency of "
-            f"{md.f2(best['efficiency'])}. At two processes the efficiency is about "
-            f"{md.f2(d[(d['processes'] == 2)]['efficiency'].mean())}, at {p_max} processes it "
-            f"falls to {md.f2(d[(d['processes'] == p_max)]['efficiency'].mean())}: half of the "
-            f"processes add no useful work.")
+            f"{md.f2(best['efficiency'])}. "
+            + (f"At two processes the efficiency is about {md.f2(eff2)}; " if eff2 is not None
+               else "")
+            + f"at {p_max} processes the mean over all sizes is {md.f2(eff_top)}"
+            + (": more than half of the ranks add no useful work."
+               if eff_top < 0.6 else ": the extra ranks still earn their keep."))
     md.figure(doc, md.RESULTS / "breakdown.png",
               "Figure 7: Computation and communication time per process count (stacked bars).")
     doc.add_heading("5.4 Why the speedup flattens", level=2)
     md.para(doc,
             f"This machine reports {cores_log} logical CPUs but only {cores_phys} physical "
-            f"cores with {tpc} threads per core (simultaneous multithreading). Two processes "
-            f"run on two real cores and nearly double the throughput. The third and fourth "
-            f"process are placed on the SMT siblings of those same physical cores and share "
-            f"their execution units, caches and memory bandwidth, so they add little throughput "
-            f"while still performing a full share of communication.")
+            f"cores with {tpc} threads per core (simultaneous multithreading). The first "
+            f"{cores_phys} ranks each run on a real core; a rank beyond that is placed on an "
+            f"SMT sibling of an already busy core and shares its execution units, caches and "
+            f"memory bandwidth, so it adds little throughput while still performing a full "
+            f"share of communication.")
     md.para(doc, "Three effects explain the shape of the curves:")
     md.bullets(doc, [
         "**Hardware limit:** beyond the number of physical cores the extra ranks time-share "
@@ -552,8 +570,9 @@ verified = np.allclose(c_full, reference, rtol=1e-10, atol=1e-10)
     md.bullets(doc, [
         f"**CPU:** with {p_max} processes on {cores_phys} physical cores the machine is fully "
         f"subscribed; the measured efficiency of "
-        f"{md.f2(d[(d['size'] == nmax) & (d['processes'] == p_max)]['efficiency'].iloc[0])} at "
-        f"{p_max} processes quantifies how much of the added capacity is actually usable.",
+        f"{md.f2(d[(d['size'] == nmax) & (d['processes'] == p_max)]['efficiency'].iloc[0])} "
+        f"for n = {nmax} at {p_max} processes quantifies how much of the added capacity is "
+        f"actually usable.",
         f"**Memory:** each rank allocates O(n^2). For n = {nmax} rank 0 holds about "
         f"{3 * nmax * nmax * 8 / 1e6:.0f} MB and each worker about "
         f"{2 * nmax * nmax * 8 / 1e6:.0f} MB, so the whole job needs roughly "
@@ -602,7 +621,8 @@ verified = np.allclose(c_full, reference, rtol=1e-10, atol=1e-10)
         f"(efficiency {md.f2(best['efficiency'])}).",
         f"Speedup at p = 2 for n = {nmax}: "
         f"{md.f2(p2['speedup']) if p2 is not None else '-'}; at p = {p_max}: "
-        f"{md.f2(ptop['speedup'])} - the curve is flat beyond the second process.",
+        f"{md.f2(ptop['speedup'])}"
+        + (" - the curve is flat beyond the second process." if scaling_stops else "."),
         f"Communication share of the total time for n = {nmax}: "
         f"{100 * p1['comm_share']:.1f} % at p = 1, {100 * ptop['comm_share']:.1f} % at "
         f"p = {p_max}.",
@@ -631,10 +651,14 @@ python make_documents.py     # report + slides from the new results""")
         f"at n = {int(best['size'])} with {int(best['processes'])} processes, and its "
         f"one-process time is within a few percent of the sequential baseline, so the "
         f"decomposition itself costs almost nothing.",
-        f"Speedup stops at about {md.f2(ptop['speedup'])} because the machine has only "
-        f"{cores_phys} physical cores while os.cpu_count() reports {cores_log}; the extra "
-        f"ranks share SMT siblings. The measurement makes the hardware limit visible instead "
-        f"of hiding it.",
+        (f"Speedup stops at about {md.f2(ptop['speedup'])} because the machine has only "
+         f"{cores_phys} physical cores while os.cpu_count() reports {cores_log}; the extra "
+         f"ranks share SMT siblings. The measurement makes the hardware limit visible instead "
+         f"of hiding it." if scaling_stops else
+         f"Speedup reaches {md.f2(ptop['speedup'])} at {p_max} processes, close to the "
+         f"{cores_phys} physical cores of this machine; the remaining gap comes from the "
+         f"partly serial distribution and collection phases and from communication that grows "
+         f"with p."),
         "Communication remains a small fraction of the total time for the larger matrices, so "
         "the implementation is computation-bound; the remaining inefficiency is caused by "
         "hardware and by the partly serial distribution and collection phases.",
