@@ -9,6 +9,9 @@ with a sequential baseline, an automatic benchmark driver, plots, a full report 
 presentation. Everything is portable: the same code runs on **Windows with MS-MPI** and
 on **Linux/macOS with Open MPI**.
 
+> **New here?** Follow **[FIRST_RUN.md](FIRST_RUN.md)** — a step-by-step Windows
+> walkthrough from installing MS-MPI to reading your first graph.
+
 ---
 
 ## 1. What is in this repository
@@ -21,6 +24,7 @@ on **Linux/macOS with Open MPI**.
 | `plots.py` | Turns the CSV into 5 PNG graphs in `results/`. |
 | `run_all.py` | One command that runs the benchmark **and** the plots. |
 | `run_all.sh` / `run_all.bat` | Convenience wrappers for Linux/macOS and Windows. |
+| `FIRST_RUN.md` | Windows step-by-step: MS-MPI install, venv, first run, error messages. |
 | `.vscode/tasks.json` | Ready-made VS Code tasks (Ctrl+Shift+B) for the benchmark, a single MPI run, the plots and the documents. |
 | `sysinfo.py` | Auto-detects CPU model, physical/logical cores, RAM, OS; picks safe matrix sizes and the process list. |
 | `make_documents.py` | Rebuilds `report/Project_Report.docx` and `slides/Presentation.pptx` from the measured CSV (helpers, diagrams, entry point). |
@@ -38,13 +42,19 @@ the machine description are all detected at run time.
 
 ### Windows (Microsoft MPI)
 
-1. Install the **MS-MPI runtime** (`msmpisetup.exe`) and then the **MS-MPI SDK**
-   (`msmpisdk.msi`) from
+A step-by-step Windows walkthrough, including the first run and the usual error
+messages, is in **[FIRST_RUN.md](FIRST_RUN.md)**.
+
+1. Install the **MS-MPI runtime** (`msmpisetup.exe`) from
    <https://learn.microsoft.com/en-us/message-passing-interface/microsoft-mpi>.
-   The SDK is needed because `pip install mpi4py` compiles against `msmpi.lib`.
-2. Close and reopen the terminal so `mpiexec.exe` is on `PATH`
+   It provides `mpiexec.exe` and `msmpi.dll`, which the prebuilt mpi4py wheels link
+   against, so the runtime is required and sufficient for a normal install.
+2. Install the **MS-MPI SDK** (`msmpisdk.msi`, same page) as well if you can. It is only
+   needed when pip has to compile mpi4py from source (no wheel for your Python version),
+   but it costs little and removes a failure mode.
+3. Close and reopen the terminal so `mpiexec.exe` is on `PATH`
    (usually `C:\Program Files\Microsoft MPI\Bin`).
-3. Create a virtual environment and install the Python packages:
+4. Create a virtual environment and install the Python packages:
 
    ```bat
    py -m venv .venv
@@ -53,14 +63,18 @@ the machine description are all detected at run time.
    pip install -r requirements.txt
    ```
 
-4. Check the installation:
+5. Check the installation. You must see **two** lines, `rank 0 of 2` and `rank 1 of 2`:
 
    ```bat
    mpiexec -n 2 python -c "from mpi4py import MPI; print('rank', MPI.COMM_WORLD.Get_rank(), 'of', MPI.COMM_WORLD.Get_size())"
    ```
 
-> If `pip install mpi4py` fails on Windows, make sure the **SDK** (not only the runtime)
-> is installed and that the terminal was restarted afterwards.
+> `ImportError: DLL load failed ... msmpi.dll` means Windows cannot find the runtime DLL.
+> Set `MSMPI_BIN` once with `setx MSMPI_BIN "C:\Program Files\Microsoft MPI\Bin"` and
+> reopen the terminal.
+>
+> If `pip install mpi4py` starts compiling and fails, your Python version has no wheel:
+> install the **SDK** or use Python 3.10-3.12.
 
 ### Linux (Open MPI)
 
