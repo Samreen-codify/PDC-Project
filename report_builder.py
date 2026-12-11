@@ -646,9 +646,9 @@ python make_documents.py     # report + slides from the new results""")
         "All ranks run on one node, so messages are shared-memory copies; on a real cluster "
         "the network latency would dominate much earlier and the speedup curve would look "
         "different.",
-        "Only two physical cores were available, so the experiment cannot show how the code "
-        "scales to 8, 16 or more cores; the process list is generated from os.cpu_count(), so "
-        "the same code will test those counts on a bigger machine.",
+        f"Only {cores_phys} physical cores were available, so the experiment cannot show how "
+        "the code scales to 8, 16 or more cores; the process list is generated from "
+        "os.cpu_count(), so the same code will test those counts on a bigger machine.",
         "The measured times are in the millisecond range for n = 500, where scheduling noise "
         "is comparable to the differences between configurations (the p = 1 speedup of "
         f"{md.f2(d[(d['size'] == 500) & (d['processes'] == procs[0])]['speedup'].iloc[0])} is "
